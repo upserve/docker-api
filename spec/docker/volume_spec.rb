@@ -39,6 +39,16 @@ describe Docker::Volume, :docker_1_9 do
     end
   end
 
+  describe '.all with options' do
+    let(:connection) { Docker::Connection.new('http://localhost:2375', {}) }
+    let(:options) { { filters: '{"dangling":["true"]}' } }
+
+    it 'passes the options to the request' do
+      expect(connection).to receive(:get).with('/volumes', options).and_return('{"Volumes":null}')
+      expect(Docker::Volume.all(options, connection)).to eq([])
+    end
+  end
+
   describe '.prune', :docker_17_03 => true do
     it 'prune volumes' do
       expect { Docker::Volume.prune }.not_to raise_error
@@ -50,6 +60,16 @@ describe Docker::Volume, :docker_1_9 do
       volume = Docker::Volume.create(name)
       sleep 1
       expect { volume.remove }.to change { Docker::Volume.all.length }.by(-1)
+    end
+
+    context 'when the volume comes from another connection' do
+      let(:connection) { Docker::Connection.new('http://localhost:2375', {}) }
+      let(:volume) { Docker::Volume.send(:new, connection, 'Name' => name) }
+
+      it 'removes it there and passes the options' do
+        expect(connection).to receive(:delete).with("/volumes/#{name}", { force: true })
+        volume.remove(force: true)
+      end
     end
   end
 end
